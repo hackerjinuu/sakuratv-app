@@ -1,5 +1,6 @@
 package tv.sakura.app.feature.watch
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
@@ -241,6 +242,9 @@ fun WatchScreen(route: WatchRoute) {
         fullscreen = false
     }
 
+    val config = LocalConfiguration.current
+    val wide = config.screenWidthDp >= 720 || (config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp)
+
     val player: @Composable (Modifier) -> Unit = { modifier ->
         PlayerBox(
             state = state,
@@ -269,6 +273,28 @@ fun WatchScreen(route: WatchRoute) {
             )
         }
         fullscreen -> Box(Modifier.fillMaxSize().background(Color.Black)) { player(Modifier.fillMaxSize()) }
+        wide -> Row(Modifier.fillMaxSize().background(SakuraColors.Background)) {
+            // Tablets and landscape: the player on the left, everything else scrolls on the right.
+            Box(
+                Modifier.weight(0.6f).fillMaxHeight().background(Color.Black).statusBarsPadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                player(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            }
+            Box(Modifier.weight(0.4f).fillMaxHeight().statusBarsPadding()) {
+                WatchDetails(
+                    state = state,
+                    isLoggedIn = session.isLoggedIn,
+                    myId = session.user?.id,
+                    vm = vm,
+                    onShare = {
+                        state.anime?.let { a ->
+                            context.shareLink(container.siteLink("/watch?id=${a.id}&ep=${state.episode}"), "${a.displayTitle} – Episode ${state.episode}")
+                        }
+                    },
+                )
+            }
+        }
         else -> Column(Modifier.fillMaxSize().background(SakuraColors.Background)) {
             // Player pinned at the top; everything else scrolls beneath it.
             Box(Modifier.background(Color.Black).statusBarsPadding()) {

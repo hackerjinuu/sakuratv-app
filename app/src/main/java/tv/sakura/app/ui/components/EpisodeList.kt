@@ -65,7 +65,10 @@ fun EpisodeListRow(
     playing: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** How much of it the viewer has watched (0..1), if anything. */
+    progress: Float? = null,
 ) {
+    val watched = (progress ?: 0f) >= 0.9f
     val bg by animateColorAsState(if (playing) SakuraColors.Surface1 else Color.Transparent, SakuraMotion.effects(), label = "epRowBg")
     Row(
         modifier
@@ -92,11 +95,25 @@ fun EpisodeListRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                listOfNotNull(if (playing) "Now playing" else "Episode $number", episodeLength(durationSeconds)).joinToString("  ·  "),
+                listOfNotNull(
+                    when {
+                        playing -> "Now playing"
+                        watched -> "Watched"
+                        else -> "Episode $number"
+                    },
+                    episodeLength(durationSeconds),
+                ).joinToString("  ·  "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (playing) SakuraColors.Red.copy(alpha = 0.9f) else SakuraColors.TextMuted,
                 maxLines = 1,
             )
+            val p = progress ?: 0f
+            if (p > 0.02f && !playing) {
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth(0.6f).height(3.dp).clip(CircleShape).background(SakuraColors.Surface3)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).background(SakuraColors.Red))
+                }
+            }
         }
         Box(
             Modifier

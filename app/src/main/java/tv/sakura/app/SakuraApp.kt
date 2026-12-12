@@ -21,6 +21,10 @@ class SakuraApp : Application(), SingletonImageLoader.Factory {
         // Lets chrome://inspect attach to the player WebView in debug builds only.
         if (BuildConfig.DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         container = AppContainer(this)
+        // New-episode alerts for My List, and the hourly "Airing today" widget refresh.
+        tv.sakura.app.notify.EpisodeAlerts.ensureChannel(this)
+        tv.sakura.app.notify.EpisodeAlerts.schedule(this)
+        tv.sakura.app.widget.AiringWidgetWorker.schedule(this)
         // Confirm a remembered login is still valid and load lists in the background.
         if (container.session.isLoggedInNow) {
             container.appScope.launch { container.session.refreshProfile() }

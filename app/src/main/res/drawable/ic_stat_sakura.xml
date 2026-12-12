@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome blossom for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+        <group android:pivotX="54" android:pivotY="54"><path android:fillColor="#FFFFFFFF" android:pathData="M54,54 C46,46 44,36 50,30 C52,28 53,31 54,33 C55,31 56,28 58,30 C64,36 62,46 54,54 Z" /></group>
+        <group android:pivotX="54" android:pivotY="54" android:rotation="72"><path android:fillColor="#FFFFFFFF" android:pathData="M54,54 C46,46 44,36 50,30 C52,28 53,31 54,33 C55,31 56,28 58,30 C64,36 62,46 54,54 Z" /></group>
+        <group android:pivotX="54" android:pivotY="54" android:rotation="144"><path android:fillColor="#FFFFFFFF" android:pathData="M54,54 C46,46 44,36 50,30 C52,28 53,31 54,33 C55,31 56,28 58,30 C64,36 62,46 54,54 Z" /></group>
+        <group android:pivotX="54" android:pivotY="54" android:rotation="216"><path android:fillColor="#FFFFFFFF" android:pathData="M54,54 C46,46 44,36 50,30 C52,28 53,31 54,33 C55,31 56,28 58,30 C64,36 62,46 54,54 Z" /></group>
+        <group android:pivotX="54" android:pivotY="54" android:rotation="288"><path android:fillColor="#FFFFFFFF" android:pathData="M54,54 C46,46 44,36 50,30 C52,28 53,31 54,33 C55,31 56,28 58,30 C64,36 62,46 54,54 Z" /></group>
+    </group>
+</vector>

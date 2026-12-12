@@ -60,6 +60,12 @@ class AppContainer(app: Application) {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    /** AniList's public API (banners, airing times). Uses the cookie-free client. */
+    val aniList = tv.sakura.app.core.anilist.AniListClient(imageClient)
+
+    /** Our anime id → AniList id, remembered so background jobs don't look it up again. */
+    val aniListIds: android.content.SharedPreferences = app.getSharedPreferences("anilist_ids", android.content.Context.MODE_PRIVATE)
+
     fun siteLink(path: String): String = siteUrl.resolve(path).toString()
 
     private companion object {

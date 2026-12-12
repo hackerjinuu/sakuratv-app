@@ -11,6 +11,10 @@ import kotlinx.serialization.Serializable
 data class Anime(
     @SerialName("_id") val id: String = "",
     val title: String = "",
+    /** AniList id, when the catalogue has one. */
+    @SerialName("anilist_id") @Serializable(LenientIntSerializer::class) val anilistId: Int? = null,
+    /** MyAnimeList id (falls back to the AniList id for AniList-only shows). */
+    @SerialName("anime_id") @Serializable(LenientIntSerializer::class) val malId: Int? = null,
     @SerialName("title_english") val titleEnglish: String? = null,
     @SerialName("title_japanese") val titleJapanese: String? = null,
     @SerialName("image_url") val imageUrl: String? = null,

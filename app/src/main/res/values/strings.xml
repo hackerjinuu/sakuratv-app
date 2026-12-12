@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">SakuraTV</string>
+    <string name="widget_airing_name">Airing today</string>
+    <string name="widget_airing_description">Popular episodes airing today, with their air times</string>
 </resources>

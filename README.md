@@ -22,7 +22,7 @@
   <img alt="Version" src="https://img.shields.io/badge/version-1.0.0-E50914?style=flat-square" />
   <img alt="Native" src="https://img.shields.io/badge/100%25-native-111111?style=flat-square" />
   <img alt="Baseline Profile" src="https://img.shields.io/badge/Baseline%20Profile-on-111111?style=flat-square" />
-  <img alt="Tests" src="https://img.shields.io/badge/unit%20tests-25%20passing-2EA043?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/unit%20tests-29%20passing-2EA043?style=flat-square" />
 </p>
 <p>
   <img alt="Last commit" src="https://img.shields.io/github/last-commit/hackerjinuu/sakuratv-app?style=flat-square&color=E50914" />
@@ -54,7 +54,10 @@
 |---|---|
 | 🌸 **Spinning-logo intro** | The sakura blossom spins in from the splash screen, "SakuraTV" reveals letter by letter, then fades into Home. Home data and the first posters load during the intro. |
 | 🏠 **Home** | Logo bar, pill tabs (Featured · Trending · Latest · Top Rated · Popular · My List), a Trending lead card, Continue Watching with progress, and star-rated rows. |
-| 🎬 **Anime page** | The tapped poster **grows into full-width artwork** (shared element). A rounded panel slides up over it with Play, My List / Like / Share, an App Store-style info strip, and Episodes · More Like This · Details tabs. |
+| 🎬 **Anime page** | Crisp wide **AniList banner** art, with the tapped poster flying into a sharp poster card (shared element). Then **Continue EP n** with a progress bar, the next episode's air time, My List / Like / Share, an info strip, and Episodes (with watched progress) · More Like This · Details. **Pull down to close.** |
+| 🔔 **New-episode alerts** | Every few hours a background job checks AniList for new episodes of shows in My List and posts a notification that opens the episode. |
+| 🧩 **Home-screen widget** | "Airing today": the day's popular episodes with covers, episode numbers and air times. |
+| 📐 **Tablets & landscape** | Two columns on wide screens: artwork and actions beside the episode list, and the player beside the watch details. |
 | ▶️ **Watch** | 16:9 player with fullscreen and picture-in-picture, Previous / Next / Share / Playback actions, Dub · Sub · Hindi audio, a server picker that marks failed servers, episode reactions, comments in a sheet, and the episode list with "Now playing". |
 | 🔎 **Explore** | Search with filters and sorting, plus coloured genre tiles to browse by. |
 | 💬 **Community** | News, a top comment, Coming Soon and Latest News. |
@@ -163,14 +166,14 @@ The app has its own design system, **Sakura UI**, written down in [`docs/DESIGN.
 - **Full refresh rate:** the activity asks for the display's highest mode. Measured at **120 Hz** while scrolling on a OnePlus.
 - **Baseline Profile:** the `:baselineprofile` module records startup, Home and Explore scrolling, and opening an anime page, then ships the profile in the release build.
 - **No idle redraws:** cheap "blur" by loading a 24×36 image and scaling it up, scroll effects read state in `graphicsLayer {}` lambdas, and models are stable (`@Immutable`).
-- **R8 release build:** about 2.6 MB, starting in about 0.3 s on a Redmi Note 9 Pro. The intro holds 60 fps there.
+- **R8 release build:** about 3.5 MB, starting in about 0.3 s on a Redmi Note 9 Pro. The intro holds 60 fps there.
 
 ```mermaid
 xychart-beta
     title "APK size (MB)"
     x-axis ["Debug build", "Release build (R8)"]
     y-axis "MB" 0 --> 24
-    bar [22, 2.6]
+    bar [22, 3.5]
 ```
 
 ## 🗂️ Project structure
@@ -198,7 +201,7 @@ cd sakuratv-app
 
 ./gradlew :app:assembleDebug            # debug APK
 ./gradlew :app:installDebug             # install on a connected device
-./gradlew :app:testDebugUnitTest        # 25 unit tests
+./gradlew :app:testDebugUnitTest        # 29 unit tests
 ./gradlew :app:assembleRelease          # R8 release with the Baseline Profile
 ./gradlew :app:generateBaselineProfile  # re-record the profile (needs an emulator or device)
 ```
@@ -218,6 +221,7 @@ Or open the folder in Android Studio and press **Run**. The app talks to `https:
 | Images | Coil 3.4 |
 | Player | AndroidX WebKit (locked-down embed view), picture-in-picture |
 | Startup | SplashScreen API, ProfileInstaller, Baseline Profile |
+| Background | WorkManager (episode alerts), Glance (home-screen widget), AniList GraphQL |
 | Testing | JUnit 4, MockWebServer, Macrobenchmark, UiAutomator |
 
 ## 🔗 Related

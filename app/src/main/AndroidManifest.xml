@@ -4,6 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SakuraApp"
@@ -47,5 +48,16 @@
                 <data android:path="/verify-email" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".widget.AiringWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_airing_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/airing_widget_info" />
+        </receiver>
     </application>
 </manifest>

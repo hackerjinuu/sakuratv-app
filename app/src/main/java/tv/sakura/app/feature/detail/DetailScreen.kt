@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import tv.sakura.app.ui.components.SwipeDownToDismiss
+import java.text.SimpleDateFormat
+import java.util.Date
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -126,8 +136,8 @@ fun DetailScreen(route: DetailRoute) {
     val container = LocalAppContainer.current
     val listState = rememberLazyListState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    val heroHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.5f).coerceIn(340.dp, 500.dp)
+    var epPage by rememberSaveable { mutableIntStateOf(0) }
+    val heroHeight = (LocalConfiguration.current.screenWidthDp.dp * 0.62f).coerceIn(200.dp, 420.dp)
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -142,8 +152,17 @@ fun DetailScreen(route: DetailRoute) {
     val share: () -> Unit = {
         anime?.let { context.shareLink(container.siteLink("/anime-detail?id=${it.id}"), it.displayTitle) }
     }
+    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     val requireLogin: (() -> Unit) -> Unit = { action -> if (session.isLoggedIn) action() else navigator.login() }
 
+    val config = LocalConfiguration.current
+    // Two columns on tablets and in landscape: artwork and actions left, episodes right.
+    val wide = config.screenWidthDp >= 720 || (config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp)
+    val haptic = LocalHapticFeedback.current
+
+    val page: @Composable () -> Unit = {
     Box(Modifier.fillMaxSize().background(SakuraColors.Canvas)) {
         when {
             anime == null && state.error != null -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
@@ -154,32 +173,45 @@ fun DetailScreen(route: DetailRoute) {
                 val inList = anime.id in session.watchlistIds
                 val liked = anime.id in session.favoriteIds
                 val episodes = remember(anime) { episodeInfo(anime) }
-                val ranges = remember(episodes) { episodeRanges(episodes.map { it.number }) }
-                val shown = remember(episodes, ranges, page) {
-                    ranges.getOrNull(page)?.let { r -> episodes.filter { it.number in r } } ?: episodes
+                val numbers = remember(episodes) { episodes.map { it.number } }
+                val ranges = remember(numbers) { episodeRanges(numbers) }
+                val shown = remember(episodes, ranges, epPage) {
+                    ranges.getOrNull(epPage)?.let { r -> episodes.filter { it.number in r } } ?: episodes
                 }
                 val related = anime.relatedByGenre.orEmpty()
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.Huge)) {
-                    item(key = "hero", contentType = "hero") {
-                        Hero(anime, route.shared.ifEmpty { null }, heroHeight, listState::firstVisibleItemScrollOffset)
-                    }
-                    item(key = "sheet", contentType = "sheet") {
-                        SheetTop(
-                            anime = anime,
-                            inList = inList,
-                            liked = liked,
-                            onPlay = { navigator.watch(anime) },
-                            onMyList = { requireLogin(vm::toggleWatchlist) },
-                            onLike = { requireLogin(vm::toggleFavorite) },
-                            onShare = share,
-                        )
-                    }
-                    item(key = "strip", contentType = "strip") {
-                        InfoStrip(anime, Modifier.slideUp(delayMs = 80).padding(top = Space.XL))
-                    }
+                val (target, playLabel) = state.playTarget(numbers)
+                val onPlay = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (target != null) navigator.watchEpisode(anime.id, target) else navigator.watch(anime)
+                }
+                val header: @Composable (Dp, () -> Int) -> Unit = { width, scroll ->
+                    Hero(anime, state.banner, width, scroll)
+                    SheetTop(
+                        anime = anime,
+                        sharedKey = route.shared.ifEmpty { null },
+                        state = state,
+                        playLabel = playLabel,
+                        playProgress = target?.let { state.progress[it] }?.takeIf { playLabel.startsWith("Continue") },
+                        inList = inList,
+                        liked = liked,
+                        onPlay = onPlay,
+                        onMyList = {
+                            requireLogin {
+                                // Adding a show is when new-episode alerts become useful: ask once.
+                                if (!inList && android.os.Build.VERSION.SDK_INT >= 33 && !tv.sakura.app.notify.EpisodeAlerts.canPost(context)) {
+                                    notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                vm.toggleWatchlist()
+                            }
+                        },
+                        onLike = { requireLogin(vm::toggleFavorite) },
+                        onShare = share,
+                    )
+                }
+                val body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                     item(key = "tabs", contentType = "tabs") {
                         SegmentedTabs(
-                            TABS, tab, { tab = it },
+                            TABS, tab, { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); tab = it },
                             Modifier.slideUp(delayMs = 120).padding(top = Space.XL, bottom = Space.XS),
                         )
                     }
@@ -187,7 +219,7 @@ fun DetailScreen(route: DetailRoute) {
                         0 -> {
                             if (ranges.isNotEmpty()) {
                                 item(key = "ranges", contentType = "ranges") {
-                                    EpisodeRangeChips(ranges, page, { page = it }, Modifier.padding(vertical = Space.XS))
+                                    EpisodeRangeChips(ranges, epPage, { epPage = it }, Modifier.padding(vertical = Space.XS))
                                 }
                             }
                             if (episodes.isEmpty()) {
@@ -195,7 +227,12 @@ fun DetailScreen(route: DetailRoute) {
                             } else {
                                 items(shown, key = { "ep-${it.number}" }, contentType = { "episode" }) { e ->
                                     Column(Modifier.animateItem(fadeInSpec = SakuraMotion.effects(260), placementSpec = null, fadeOutSpec = null)) {
-                                        EpisodeListRow(e.number, e.title, e.seconds, playing = false, onClick = { navigator.watchEpisode(anime.id, e.number) })
+                                        EpisodeListRow(
+                                            e.number, e.title, e.seconds,
+                                            playing = false,
+                                            onClick = { navigator.watchEpisode(anime.id, e.number) },
+                                            progress = state.progress[e.number],
+                                        )
                                         if (e != shown.last()) RowDivider()
                                     }
                                 }
@@ -204,7 +241,8 @@ fun DetailScreen(route: DetailRoute) {
                         1 -> if (related.isEmpty()) {
                             item(key = "noRelated") { Quiet(if (state.fullLoaded) "Nothing similar yet." else "Finding similar anime…") }
                         } else {
-                            items(related.chunked(3), key = { row -> "rel-" + row.joinToString { it.id } }, contentType = { "relatedRow" }) { row ->
+                            val perRow = if (wide) 4 else 3
+                            items(related.chunked(perRow), key = { row -> "rel-" + row.joinToString { it.id } }, contentType = { "relatedRow" }) { row ->
                                 Row(
                                     Modifier
                                         .animateItem(fadeInSpec = SakuraMotion.effects(260), placementSpec = null, fadeOutSpec = null)
@@ -215,7 +253,7 @@ fun DetailScreen(route: DetailRoute) {
                                         val key = "related-${anime.id}-${r.id}"
                                         PosterCard(r, { navigator.anime(r, key) }, Modifier.weight(1f), sharedKey = key)
                                     }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -224,6 +262,41 @@ fun DetailScreen(route: DetailRoute) {
                         }
                     }
                     if (state.error != null) item(key = "error") { ErrorState(state.error!!, vm::load) }
+                }
+
+                if (wide) {
+                    Row(Modifier.fillMaxSize()) {
+                        BoxWithConstraints(Modifier.weight(0.44f).fillMaxHeight()) {
+                            val w = maxWidth
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.XXL)) {
+                                header(w) { 0 }
+                                InfoStrip(anime, Modifier.padding(top = Space.LG))
+                            }
+                        }
+                        LazyColumn(
+                            Modifier.weight(0.56f).fillMaxHeight(),
+                            contentPadding = PaddingValues(top = 56.dp, bottom = Space.Huge),
+                        ) {
+                            item(key = "wideTitle") {
+                                Text(
+                                    "Episodes & more",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    modifier = Modifier.statusBarsPadding().padding(horizontal = Space.Screen),
+                                )
+                            }
+                            body()
+                        }
+                    }
+                } else {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.Huge)) {
+                        item(key = "header", contentType = "header") {
+                            Column { header(config.screenWidthDp.dp, listState::firstVisibleItemScrollOffset) }
+                        }
+                        item(key = "strip", contentType = "strip") {
+                            InfoStrip(anime, Modifier.slideUp(delayMs = 80).padding(top = Space.XL))
+                        }
+                        body()
+                    }
                 }
             }
         }
@@ -248,6 +321,9 @@ fun DetailScreen(route: DetailRoute) {
             if (anime != null) GlassIcon(Icons.Rounded.Share, "Share", share)
         }
     }
+    }
+
+    if (wide) page() else SwipeDownToDismiss(onDismiss = navigator::back) { page() }
 }
 
 /**
@@ -294,24 +370,36 @@ private fun GlassIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     ) { Icon(icon, label, tint = Color.White) }
 }
 
-/** The artwork, full width; the shared poster lands here. It drifts at half speed as you scroll. */
+/** How far the poster card rises above the panel into the artwork. */
+private val PosterLift = 72.dp
+private val PosterWidth = 116.dp
+
+/**
+ * Wide artwork across the top: AniList's banner when there is one, otherwise a soft blur of
+ * the cover. Shown at close to native resolution so it stays crisp. It drifts at half speed
+ * as you scroll.
+ */
 @Composable
-private fun Hero(anime: Anime, sharedKey: String?, height: Dp, scroll: () -> Int) {
-    Box(Modifier.fillMaxWidth().height(height + SheetOverlap).graphicsLayer { translationY = scroll() * 0.5f }) {
-        PosterImage(
-            anime.imageUrl,
-            Modifier.fillMaxSize().sharedPoster(sharedKey),
-            contentDescription = anime.displayTitle,
-            shape = RoundedCornerShape(0.dp),
-        )
+private fun Hero(anime: Anime, banner: String?, width: Dp, scroll: () -> Int) {
+    val height = (width * 0.62f).coerceIn(200.dp, 420.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height + SheetOverlap)
+            .graphicsLayer { translationY = scroll() * 0.5f },
+    ) {
+        BackdropImage(anime.imageUrl, Modifier.matchParentSize())
+        if (banner != null) {
+            PosterImage(banner, Modifier.matchParentSize(), contentDescription = null, shape = RoundedCornerShape(0.dp))
+        }
         // Darken the top for the status bar and buttons, and the bottom into the panel.
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.5f),
-                    0.22f to Color.Transparent,
-                    0.7f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.55f),
+                    0f to Color.Black.copy(alpha = 0.55f),
+                    0.3f to Color.Black.copy(alpha = 0.1f),
+                    0.65f to Color.Black.copy(alpha = 0.15f),
+                    1f to Color.Black.copy(alpha = 0.7f),
                 )
             )
         )
@@ -320,11 +408,16 @@ private fun Hero(anime: Anime, sharedKey: String?, height: Dp, scroll: () -> Int
 
 /**
  * The top of the details panel. It reports a shorter height than it draws, so it overlaps the
- * artwork above by [SheetOverlap] while everything below follows on without a gap.
+ * artwork above by [SheetOverlap]. The poster card rises out of it; the tapped poster flies
+ * into that card (a shared element), at a size the cover image can fill sharply.
  */
 @Composable
 private fun SheetTop(
     anime: Anime,
+    sharedKey: String?,
+    state: DetailState,
+    playLabel: String,
+    playProgress: Float?,
     inList: Boolean,
     liked: Boolean,
     onPlay: () -> Unit,
@@ -341,28 +434,45 @@ private fun SheetTop(
             }
             .slideUp()
             .aboveSharedElements()
-            .clip(SheetShape)
-            .background(SakuraColors.Canvas),
+            .background(SakuraColors.Canvas, SheetShape),
     ) {
-        // The artwork's colours, softly blurred, tint the top of the panel.
-        BackdropImage(anime.imageUrl, Modifier.fillMaxWidth().height(240.dp).graphicsLayer { alpha = 0.4f })
-        Box(
-            Modifier.fillMaxWidth().height(242.dp).background(
-                Brush.verticalGradient(0f to SakuraColors.Canvas.copy(alpha = 0.3f), 1f to SakuraColors.Canvas)
-            )
-        )
-        Column(Modifier.fillMaxWidth().padding(start = Space.Screen, end = Space.Screen, top = Space.XL)) {
-            val eyebrow = listOfNotNull(typeLabel(anime.type), anime.year?.toString()).joinToString("  ·  ")
-            if (eyebrow.isNotEmpty()) {
-                Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = SakuraColors.Red, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(Space.XS))
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.Screen)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                // The poster card, lifted into the artwork.
+                Box(
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val lift = PosterLift.roundToPx()
+                            val p = measurable.measure(constraints)
+                            layout(p.width, (p.height - lift).coerceAtLeast(0)) { p.place(0, -lift) }
+                        }
+                        .width(PosterWidth)
+                        .aspectRatio(2f / 3f)
+                        .shadow(18.dp, Radius.Button, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(Radius.Button)
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), Radius.Button),
+                ) {
+                    PosterImage(
+                        anime.imageUrl,
+                        Modifier.fillMaxSize().sharedPoster(sharedKey),
+                        contentDescription = anime.displayTitle,
+                        shape = RoundedCornerShape(0.dp),
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = Space.MD, top = Space.MD)) {
+                    val eyebrow = listOfNotNull(typeLabel(anime.type), anime.year?.toString()).joinToString("  ·  ")
+                    if (eyebrow.isNotEmpty()) {
+                        Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = SakuraColors.Red, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    Text(anime.displayTitle, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    anime.titleJapanese?.takeIf { it.isNotBlank() && it != anime.displayTitle }?.let {
+                        Spacer(Modifier.height(2.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = SakuraColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
-            Text(anime.displayTitle, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            anime.titleJapanese?.takeIf { it.isNotBlank() && it != anime.displayTitle }?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = SakuraColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(Space.SM))
+            Spacer(Modifier.height(Space.MD))
             MetaLine(anime)
             if (anime.genreList.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
@@ -374,8 +484,15 @@ private fun SheetTop(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            NextEpisodeLine(state.nextEpisode, state.nextAiringAt)
             Spacer(Modifier.height(Space.LG))
-            SakuraButton("Play", onPlay, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow, height = 50.dp)
+            SakuraButton(playLabel, onPlay, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow, height = 50.dp)
+            if (playProgress != null && playProgress > 0f) {
+                Spacer(Modifier.height(Space.XS))
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(SakuraColors.Surface3)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(playProgress.coerceIn(0f, 1f)).background(SakuraColors.Red))
+                }
+            }
             anime.synopsis?.takeIf { it.isNotBlank() }?.let { text ->
                 Spacer(Modifier.height(Space.LG))
                 Synopsis(text)
@@ -387,6 +504,30 @@ private fun SheetTop(
                 LabeledAction(Icons.Rounded.Share, "Share", false, onShare, Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** "● EP 13 airs Fri 9:30 PM" for shows still airing. */
+@Composable
+private fun NextEpisodeLine(episode: Int?, airingAt: Long?) {
+    if (episode == null || airingAt == null || airingAt <= 0) return
+    val now = System.currentTimeMillis() / 1000
+    val text = remember(episode, airingAt) {
+        val diff = airingAt - now
+        val date = Date(airingAt * 1000)
+        val whenText = when {
+            diff <= 0 -> "airing now"
+            diff < 24 * 3600 -> "airs today " + SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(date)
+            diff < 7 * 24 * 3600 -> "airs " + SimpleDateFormat("EEE h:mm a", java.util.Locale.getDefault()).format(date)
+            else -> "airs " + SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(date)
+        }
+        "EP $episode $whenText"
+    }
+    Spacer(Modifier.height(Space.XS))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(SakuraColors.Red))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = SakuraColors.TextPrimary)
     }
 }
 
