@@ -11,6 +11,12 @@
 **A fully native Android app for [SakuraTV](https://sakuratv-mu.vercel.app): no web wrapper, built with Kotlin and Jetpack Compose for a calm, cinematic, 120 Hz-smooth feel.**
 
 <p>
+  <a href="https://github.com/hackerjinuu/sakuratv-app/releases/latest/download/SakuraTV.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-APK-E50914?style=for-the-badge&logo=android&logoColor=white" /></a>
+  <a href="https://github.com/hackerjinuu/sakuratv-app/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/hackerjinuu/sakuratv-app?style=for-the-badge&color=1f1f23&label=latest" /></a>
+  <a href="https://sakuratv-mu.vercel.app/app"><img alt="Download page" src="https://img.shields.io/badge/Get%20it%20on-sakuraTV.app-1f1f23?style=for-the-badge" /></a>
+</p>
+
+<p>
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" />
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.08-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" />
   <img alt="Material 3" src="https://img.shields.io/badge/Material%203-UI-E50914?style=for-the-badge&logo=materialdesign&logoColor=white" />
