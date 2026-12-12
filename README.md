@@ -131,15 +131,14 @@ flowchart TD
 **Where the code lives** (lines of Kotlin, about 10k in total)
 
 ```mermaid
-pie showData
-    title Kotlin lines by area
-    "Watch (player, comments)" : 2003
+pie title Kotlin lines by area
+    "Watch and comments" : 2003
     "UI kit and theme" : 1712
-    "Core (network, data, session)" : 1652
+    "Core network and data" : 1652
     "Profile and account" : 856
     "Home" : 711
     "Anime page" : 634
-    "Explore / search" : 515
+    "Explore and search" : 515
     "Navigation" : 476
     "Auth" : 410
     "Other screens" : 821
